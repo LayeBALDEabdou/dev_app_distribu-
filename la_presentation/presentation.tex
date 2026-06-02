@@ -1,0 +1,391 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usepackage{pifont}
+\usetikzlibrary{arrows.meta, positioning}
+
+\usetheme{Madrid}
+\usecolortheme{seahorse}
+
+\setbeamersize{text margin left=0.4cm, text margin right=0.4cm}
+
+\definecolor{tcpblue}{RGB}{30, 90, 160}
+\definecolor{udporange}{RGB}{200, 80, 20}
+\definecolor{codebg}{RGB}{245, 245, 245}
+\definecolor{codegreen}{RGB}{40, 130, 40}
+\definecolor{codepurple}{RGB}{130, 0, 120}
+\definecolor{codegray}{RGB}{100, 100, 100}
+
+\lstdefinestyle{python}{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\scriptsize,
+  commentstyle=\color{codegreen}\itshape,
+  keywordstyle=\color{tcpblue}\bfseries,
+  stringstyle=\color{codepurple},
+  numberstyle=\tiny\color{codegray},
+  numbers=left,
+  numbersep=5pt,
+  breaklines=true,
+  showstringspaces=false,
+  language=Python,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{gray!50},
+}
+
+\title[TCP vs UDP]{Les Sockets en pratique : TCP vs UDP}
+\subtitle{Développement d'Applications Distribuées}
+\author[Groupe 1]{}
+\institute{}
+\date{}
+
+\setbeamertemplate{title page}{%
+  % Logo
+  \begin{center}
+    \includegraphics[height=1.6cm]{logo.png}\\[4pt]
+    {\small\textbf{Université IBA DER THIAM DE THIÈS}}\\[2pt]
+    {\footnotesize Licence 3 - option Génie Logiciel}
+  \end{center}%
+  \vspace{0.05cm}
+  % Titre + sous-titre
+  \begin{beamercolorbox}[sep=8pt,center,shadow=true,rounded=true]{title}
+    \usebeamerfont{title}\inserttitle\par
+    \vskip0.2em
+    {\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par}
+  \end{beamercolorbox}
+  \vskip0.2em
+  % Noms centrés à gauche, Professeur à droite
+  \noindent\hspace{0.08\textwidth}%
+  \begin{minipage}[t]{0.46\textwidth}
+    \centering\small
+    \textbf{Groupe 1}\\[3pt]
+    Abdoulaye \textbf{BALDE}\\[1pt]
+    Abdoulaye \textbf{BARRO}\\[1pt]
+    Gnagna \textbf{CAMARA}\\[1pt]
+    Aliou \textbf{CISSE}\\[1pt]
+    Amadou Tidiane \textbf{DIALLO}\\[1pt]
+    Ibrahima \textbf{GNINGUE}
+  \end{minipage}%
+  \hfill
+  \begin{minipage}[t]{0.38\textwidth}
+    \centering\small
+    Dr.\ Abdoulaye \textbf{DIALLO}
+  \end{minipage}%
+  \hspace{0.04\textwidth}
+}
+
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Plan de la présentation}
+  \tableofcontents
+\end{frame}
+
+
+\section{Introduction}
+
+\begin{frame}{Sockets et applications distribuées}
+  \begin{block}{}
+    Dans une application distribuée, les composants s'exécutent sur des machines
+    \textbf{différentes} et ont besoin de communiquer.
+  \end{block}
+  \vspace{0.4cm}
+  \begin{itemize}
+    \item Le socket est le \textbf{mécanisme fondamental} de cette communication
+  \end{itemize}
+  \vspace{0.5cm}
+  \begin{center}
+    \textit{Comprendre les sockets, c'est comprendre comment les applications distribuées communiquent.}
+  \end{center}
+\end{frame}
+
+
+\section{Modèle OSI et couche transport}
+
+\begin{frame}{Le modèle OSI en bref}
+  \begin{columns}
+    \column{0.48\textwidth}
+      \begin{block}{Les 7 couches OSI}
+        \begin{tabular}{ll}
+          7 & Application \\
+          6 & Présentation \\
+          5 & Session \\
+          \textbf{4} & \textbf{Transport} \\
+          3 & Réseau \\
+          2 & Liaison de données \\
+          1 & Physique \\
+        \end{tabular}
+      \end{block}
+    \column{0.48\textwidth}
+      \begin{block}{Couche Transport (4)}
+        \begin{itemize}
+          \item Communication de bout en bout
+          \item Identification par les \textbf{ports}
+          \item Deux protocoles : \textbf{TCP} et \textbf{UDP}
+          \item Les sockets exposent cette couche aux applications
+        \end{itemize}
+      \end{block}
+  \end{columns}
+\end{frame}
+
+
+\section{Fonctionnement d'un socket}
+
+\begin{frame}{Fonctionnement d'un socket}
+  \begin{center}
+    \vspace{0.5cm}
+    \includegraphics[height=4.5cm]{prise-elec.png}\\[6pt]
+    {\normalsize\textit{Un socket = une prise électrique}}\\[4pt]
+    Tout comme une prise électrique est l'\textbf{interface} entre un appareil et le réseau électrique,
+    un socket est l'\textbf{interface} entre une application et le réseau informatique.
+  \end{center}
+\end{frame}
+
+\begin{frame}{Fonctionnement d'un socket : définition}
+  \begin{block}{Définition}
+    Un \textbf{socket} est un point de communication bidirectionnel entre deux processus,
+    identifié par le triplet : \texttt{(adresse IP, port, protocole)}.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Cycle de vie d'un socket}
+  \begin{columns}
+    \column{0.48\textwidth}
+      \textbf{Cycle de vie : Serveur}
+      \begin{enumerate}
+        \item \textbf{Création} : instancier le socket
+        \item \textbf{Binding} : attacher une adresse et un port
+        \item \textbf{Connexion} : attendre ou accepter un client
+        \item \textbf{Échange} : envoyer / recevoir des données
+        \item \textbf{Fermeture} : libérer le socket
+      \end{enumerate}
+    \column{0.48\textwidth}
+      \textbf{Cycle de vie : Client}
+      \begin{enumerate}
+        \item \textbf{Création} : instancier le socket
+        \item \textbf{Connexion} : se connecter au serveur
+        \item \textbf{Échange} : envoyer / recevoir des données
+        \item \textbf{Fermeture} : libérer le socket
+      \end{enumerate}
+  \end{columns}
+\end{frame}
+
+
+\section{TCP : fiabilité et handshake}
+
+\begin{frame}{TCP : Transmission Control Protocol}
+  \begin{columns}
+    \column{0.52\textwidth}
+      \begin{block}{Caractéristiques}
+        \begin{itemize}
+          \item \textbf{Orienté connexion} : handshake avant tout échange
+          \item \textbf{Fiable} : acquittements et retransmission
+          \item \textbf{Ordonné} : octets dans l'ordre d'envoi
+          \item \textbf{Contrôle de flux} : fenêtre glissante
+        \end{itemize}
+      \end{block}
+      \smallskip
+      Cas d'usage : HTTP, SSH, FTP, bases de données
+    \column{0.44\textwidth}
+      \begin{block}{Handshake à 3 voies}
+        \begin{center}
+          \begin{tikzpicture}[
+            every node/.style={font=\small},
+            arr/.style={->, thick, gray}
+          ]
+            \node (c1) {\textbf{Client}};
+            \node (s1) [right=2.4cm of c1] {\textbf{Serveur}};
+            \draw[arr] ([yshift=-0.5cm]c1.south) -- node[above,sloped]{\texttt{SYN}} ([yshift=-0.5cm]s1.south);
+            \draw[arr] ([yshift=-1.1cm]s1.south) -- node[above,sloped]{\texttt{SYN-ACK}} ([yshift=-1.1cm]c1.south);
+            \draw[arr] ([yshift=-1.7cm]c1.south) -- node[above,sloped]{\texttt{ACK}} ([yshift=-1.7cm]s1.south);
+            \node at (1.2,-2.5) {\small Connexion établie};
+          \end{tikzpicture}
+        \end{center}
+      \end{block}
+  \end{columns}
+\end{frame}
+
+
+\section{UDP : datagrammes sans connexion}
+
+\begin{frame}{UDP : User Datagram Protocol}
+  \begin{columns}
+    \column{0.52\textwidth}
+      \begin{block}{Caractéristiques}
+        \begin{itemize}
+          \item \textbf{Sans connexion} : pas de handshake
+          \item \textbf{Non fiable} : pas d'acquittement
+          \item \textbf{Non ordonné} : paquets peuvent arriver dans le désordre
+          \item \textbf{Léger et rapide} : en-tête de 8 octets seulement
+        \end{itemize}
+      \end{block}
+      \smallskip
+      Cas d'usage : DNS, streaming, jeux en ligne, VoIP
+    \column{0.44\textwidth}
+      \begin{block}{Échange UDP}
+        \begin{center}
+          \begin{tikzpicture}[
+            every node/.style={font=\small},
+            arr/.style={->, thick, gray}
+          ]
+            \node (c2) {\textbf{Client}};
+            \node (s2) [right=2.4cm of c2] {\textbf{Serveur}};
+            \draw[arr] ([yshift=-0.5cm]c2.south) -- node[above,sloped]{\texttt{datagramme}} ([yshift=-0.5cm]s2.south);
+            \draw[arr] ([yshift=-1.1cm]s2.south) -- node[above,sloped]{\texttt{réponse}} ([yshift=-1.1cm]c2.south);
+            \node at (1.2,-1.9) {\small Pas de connexion préalable};
+          \end{tikzpicture}
+        \end{center}
+      \end{block}
+  \end{columns}
+\end{frame}
+
+
+\section{Comparaison TCP vs UDP}
+
+\begin{frame}{TCP vs UDP : Comparaison des performances}
+  \begin{columns}
+    \column{0.52\textwidth}
+      \begin{center}
+        \begin{tabular}{lcc}
+          \hline
+          \textbf{Critère} & \textbf{TCP} & \textbf{UDP} \\
+          \hline
+          Connexion        & Oui            & Non          \\
+          Fiabilité        & Garantie       & Aucune       \\
+          Ordre            & Garanti        & Non garanti  \\
+          Contrôle de flux & Oui            & Non          \\
+          Latence          & Élevée         & Faible       \\
+          En-tête          & 20--60 octets  & 8 octets     \\
+          Débit            & Limité (ACK)   & Maximum      \\
+          \hline
+        \end{tabular}
+      \end{center}
+    \column{0.44\textwidth}
+      \begin{block}{Choisir TCP selon le contexte}
+        \begin{itemize}
+          \item Données \textbf{critiques} : web, SSH, e-mail
+          \item Intégrité requise : bases de données, fichiers
+        \end{itemize}
+      \end{block}
+      \smallskip
+      \begin{block}{Choisir UDP selon le contexte}
+        \begin{itemize}
+          \item \textbf{Temps réel} : jeux en ligne, VoIP
+          \item Perte acceptable : streaming, DNS
+        \end{itemize}
+      \end{block}
+  \end{columns}
+\end{frame}
+
+
+\section{Démonstration pratique}
+
+\begin{frame}{Démonstration : outils utilisés}
+  \begin{columns}
+    \column{0.62\textwidth}
+      \begin{center}
+        \includegraphics[height=1.2cm]{python.png}
+      \end{center}
+      \begin{block}{Bibliothèque standard : \texttt{socket}}
+        \textbf{Types}\\[3pt]
+        \begin{tabular}{ll}
+          \texttt{SOCK\_STREAM} & $\rightarrow$ TCP \\
+          \texttt{SOCK\_DGRAM}  & $\rightarrow$ UDP \\
+        \end{tabular}
+        \\[6pt]
+        \textbf{Fonctions}\\[3pt]
+        \begin{tabular}{ll}
+          \texttt{bind / listen / accept}   & $\rightarrow$ Serveur TCP \\
+          \texttt{connect / sendall / recv} & $\rightarrow$ Client TCP  \\
+          \texttt{sendto / recvfrom}        & $\rightarrow$ UDP         \\
+        \end{tabular}
+      \end{block}
+    \column{0.34\textwidth}
+      \begin{block}{Classes implémentées}
+        \begin{tabular}{ll}
+          \texttt{TCPServer} & Serveur TCP \\
+          \texttt{TCPClient} & Client TCP  \\
+          \texttt{UDPServer} & Serveur UDP \\
+          \texttt{UDPClient} & Client UDP  \\
+        \end{tabular}
+      \end{block}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Démonstration : observation avec tcpdump}
+  \begin{center}
+    \begin{tikzpicture}[
+      box/.style  = {draw, rounded corners, minimum width=2.4cm, minimum height=0.8cm,
+                     font=\small\bfseries, align=center},
+      arr/.style  = {<->, thick, gray!60},
+      spy/.style  = {dashed, ->, gray!50, shorten >=2pt}
+    ]
+      % Clients (gauche)
+      \node[box, fill=gray!10] (tc) at (0, 1.4)  {Client TCP};
+      \node[box, fill=gray!10] (uc) at (0,-1.4)  {Client UDP};
+
+      % Serveurs (droite)
+      \node[box, fill=gray!10] (ts) at (8, 1.4)  {Serveur TCP};
+      \node[box, fill=gray!10] (us) at (8,-1.4)  {Serveur UDP};
+
+      % tcpdump (centre)
+      \node[box, fill=yellow!30, minimum width=3cm] (td) at (4, 0)
+        {\texttt{tcpdump}\\{\scriptsize capture le trafic}};
+
+      % Flux TCP et UDP
+      \draw[arr, tcpblue!50]   (tc) -- node[above, font=\scriptsize]{TCP \ port 5001} (ts);
+      \draw[arr, udporange!60] (uc) -- node[below, font=\scriptsize]{UDP \ port 5002} (us);
+
+      % tcpdump observe les deux flux
+      \draw[spy] (td.north west) -- (tc.south east);
+      \draw[spy] (td.north east) -- (ts.south west);
+      \draw[spy] (td.south west) -- (uc.north east);
+      \draw[spy] (td.south east) -- (us.north west);
+
+    \end{tikzpicture}
+  \end{center}
+  \vspace{0.1cm}
+  \begin{columns}
+    \column{0.48\textwidth}
+      \centering{\scriptsize\texttt{sudo tcpdump -i lo port 5001 -vv -nn -A}}
+    \column{0.48\textwidth}
+      \centering{\scriptsize\texttt{sudo tcpdump -i lo port 5002 -vv -nn -A}}
+  \end{columns}
+\end{frame}
+
+
+\begin{frame}{Conclusion}
+  \begin{block}{Ce qu'il faut retenir}
+    Les sockets sont la \textbf{brique fondamentale} de toute communication
+    dans une application distribuée. Le choix entre \textbf{TCP} et \textbf{UDP}
+    n'est pas technique mais \textbf{fonctionnel} : il dépend du besoin
+    en fiabilité, en ordre et en latence.
+  \end{block}
+  \vspace{0.4cm}
+  \begin{block}{Perspectives}
+    Les sockets TCP/UDP sont la couche de base sur laquelle s'appuient
+    les mécanismes de communication de plus haut niveau : RPC, Java RMI, Kafka\ldots
+  \end{block}
+\end{frame}
+
+\begin{frame}{}
+  \begin{center}
+    \vspace{1cm}
+    \Large\textbf{Merci pour votre attention}\\[1.5cm]
+    \large\textit{Questions ?}
+  \end{center}
+\end{frame}
+
+
+\end{document}

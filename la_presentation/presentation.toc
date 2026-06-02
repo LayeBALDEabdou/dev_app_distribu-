@@ -1,0 +1,8 @@
+\babel@toc {french}{}\relax 
+\beamer@sectionintoc {1}{Introduction}{3}{0}{1}
+\beamer@sectionintoc {2}{Modèle OSI et couche transport}{4}{0}{2}
+\beamer@sectionintoc {3}{Fonctionnement d'un socket}{5}{0}{3}
+\beamer@sectionintoc {4}{TCP : fiabilité et handshake}{8}{0}{4}
+\beamer@sectionintoc {5}{UDP : datagrammes sans connexion}{9}{0}{5}
+\beamer@sectionintoc {6}{Comparaison TCP vs UDP}{10}{0}{6}
+\beamer@sectionintoc {7}{Démonstration pratique}{11}{0}{7}
